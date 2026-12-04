@@ -1,0 +1,13 @@
+[package]
+name = "szklo"
+version = "0.1.0"
+edition = "2021"
+description = "Mod wyglądu Windows 11: przezroczysty pasek zadań, ramki, rogi i paski tytułu okien"
+
+# Brak zależności – wszystkie funkcje Win32 są zadeklarowane ręcznie w src/ffi.rs
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
