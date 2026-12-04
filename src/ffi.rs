@@ -72,6 +72,198 @@ extern "system" {
     pub fn UnhookWinEvent(hook: HWINEVENTHOOK) -> BOOL;
     pub fn MessageBoxW(hwnd: HWND, text: *const u16, caption: *const u16, kind: u32) -> i32;
     pub fn SendNotifyMessageW(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> BOOL;
+    pub fn PostMessageW(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> BOOL;
+    pub fn PostQuitMessage(code: i32);
+    pub fn RegisterWindowMessageW(name: *const u16) -> u32;
+    pub fn RegisterClassExW(wc: *const WNDCLASSEXW) -> u16;
+    pub fn CreateWindowExW(
+        ex_style: u32,
+        class: *const u16,
+        name: *const u16,
+        style: u32,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        parent: HWND,
+        menu: HMENU,
+        instance: HMODULE,
+        param: *const c_void,
+    ) -> HWND;
+    pub fn DefWindowProcW(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT;
+    pub fn DestroyWindow(hwnd: HWND) -> BOOL;
+    pub fn LoadIconW(instance: HMODULE, name: *const u16) -> HICON;
+    pub fn CreatePopupMenu() -> HMENU;
+    pub fn AppendMenuW(menu: HMENU, flags: u32, id: usize, text: *const u16) -> BOOL;
+    pub fn TrackPopupMenu(
+        menu: HMENU,
+        flags: u32,
+        x: i32,
+        y: i32,
+        reserved: i32,
+        hwnd: HWND,
+        rect: *const c_void,
+    ) -> BOOL;
+    pub fn DestroyMenu(menu: HMENU) -> BOOL;
+    pub fn GetCursorPos(p: *mut POINT) -> BOOL;
+    pub fn SetForegroundWindow(hwnd: HWND) -> BOOL;
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct RECT {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+#[cfg_attr(windows, link(name = "user32"))]
+extern "system" {
+    pub fn GetWindowRect(hwnd: HWND, r: *mut RECT) -> BOOL;
+    pub fn GetDpiForWindow(hwnd: HWND) -> u32;
+    pub fn SetWindowRgn(hwnd: HWND, rgn: HRGN, redraw: BOOL) -> i32;
+    pub fn GetWindowRgnBox(hwnd: HWND, r: *mut RECT) -> i32;
+    pub fn SetProcessDpiAwarenessContext(ctx: isize) -> BOOL;
+}
+
+#[cfg_attr(windows, link(name = "gdi32"))]
+extern "system" {
+    pub fn CreateRoundRectRgn(x1: i32, y1: i32, x2: i32, y2: i32, w: i32, h: i32) -> HRGN;
+    pub fn DeleteObject(obj: *mut c_void) -> BOOL;
+}
+
+#[cfg_attr(windows, link(name = "comdlg32"))]
+extern "system" {
+    pub fn ChooseColorW(cc: *mut CHOOSECOLORW) -> BOOL;
+}
+
+pub type HRGN = *mut c_void;
+
+#[repr(C)]
+pub struct CHOOSECOLORW {
+    pub lStructSize: u32,
+    pub hwndOwner: HWND,
+    pub hInstance: HWND,
+    pub rgbResult: u32,
+    pub lpCustColors: *mut u32,
+    pub Flags: u32,
+    pub lCustData: LPARAM,
+    pub lpfnHook: *const c_void,
+    pub lpTemplateName: *const u16,
+}
+
+pub const CC_RGBINIT: u32 = 0x01;
+pub const CC_FULLOPEN: u32 = 0x02;
+pub const MF_CHECKED: u32 = 0x0008;
+pub const MF_POPUP: u32 = 0x0010;
+pub const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
+
+#[cfg_attr(windows, link(name = "shell32"))]
+extern "system" {
+    pub fn Shell_NotifyIconW(message: u32, data: *mut NOTIFYICONDATAW) -> BOOL;
+    pub fn ShellExecuteW(
+        hwnd: HWND,
+        op: *const u16,
+        file: *const u16,
+        params: *const u16,
+        dir: *const u16,
+        show: i32,
+    ) -> HMODULE;
+}
+
+pub type HMENU = *mut c_void;
+pub type HICON = *mut c_void;
+pub type LRESULT = isize;
+pub type WNDPROC = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+
+#[repr(C)]
+pub struct WNDCLASSEXW {
+    pub cbSize: u32,
+    pub style: u32,
+    pub lpfnWndProc: WNDPROC,
+    pub cbClsExtra: i32,
+    pub cbWndExtra: i32,
+    pub hInstance: HMODULE,
+    pub hIcon: HICON,
+    pub hCursor: *mut c_void,
+    pub hbrBackground: *mut c_void,
+    pub lpszMenuName: *const u16,
+    pub lpszClassName: *const u16,
+    pub hIconSm: HICON,
+}
+
+#[repr(C)]
+pub struct GUID {
+    pub data1: u32,
+    pub data2: u16,
+    pub data3: u16,
+    pub data4: [u8; 8],
+}
+
+#[repr(C)]
+pub struct NOTIFYICONDATAW {
+    pub cbSize: u32,
+    pub hWnd: HWND,
+    pub uID: u32,
+    pub uFlags: u32,
+    pub uCallbackMessage: u32,
+    pub hIcon: HICON,
+    pub szTip: [u16; 128],
+    pub dwState: u32,
+    pub dwStateMask: u32,
+    pub szInfo: [u16; 256],
+    pub uVersion: u32,
+    pub szInfoTitle: [u16; 64],
+    pub dwInfoFlags: u32,
+    pub guidItem: GUID,
+    pub hBalloonIcon: HICON,
+}
+
+pub const NIM_ADD: u32 = 0;
+pub const NIM_MODIFY: u32 = 1;
+pub const NIM_DELETE: u32 = 2;
+pub const NIF_MESSAGE: u32 = 0x01;
+pub const NIF_ICON: u32 = 0x02;
+pub const NIF_TIP: u32 = 0x04;
+pub const NIF_INFO: u32 = 0x10;
+pub const NIIF_INFO: u32 = 0x01;
+pub const IDI_APPLICATION: usize = 32512;
+pub const WM_NULL: u32 = 0x0000;
+pub const WM_APP: u32 = 0x8000;
+pub const WM_LBUTTONUP: u32 = 0x0202;
+pub const WM_RBUTTONUP: u32 = 0x0205;
+pub const MF_STRING: u32 = 0x0000;
+pub const MF_GRAYED: u32 = 0x0001;
+pub const MF_SEPARATOR: u32 = 0x0800;
+pub const TPM_RIGHTBUTTON: u32 = 0x0002;
+pub const TPM_NONOTIFY: u32 = 0x0080;
+pub const TPM_RETURNCMD: u32 = 0x0100;
+pub const SW_SHOWNORMAL: i32 = 1;
+pub const WS_EX_TOOLWINDOW_U32: u32 = 0x0000_0080;
+
+/// Kopiuje tekst do stałej tablicy UTF-16 (np. pola NOTIFYICONDATAW), ucinając nadmiar.
+pub fn kopiuj_do<const N: usize>(cel: &mut [u16; N], tekst: &str) {
+    let mut i = 0;
+    for c in tekst.encode_utf16() {
+        if i + 1 >= N {
+            break;
+        }
+        cel[i] = c;
+        i += 1;
+    }
+    cel[i] = 0;
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+mod testy {
+    #[test]
+    fn rozmiary_struktur_jak_w_windows_sdk() {
+        assert_eq!(std::mem::size_of::<super::NOTIFYICONDATAW>(), 976);
+        assert_eq!(std::mem::size_of::<super::WNDCLASSEXW>(), 80);
+        assert_eq!(std::mem::size_of::<super::MSG>(), 48);
+        assert_eq!(std::mem::size_of::<super::CHOOSECOLORW>(), 72);
+    }
 }
 
 #[cfg_attr(windows, link(name = "dwmapi"))]
@@ -85,6 +277,7 @@ extern "system" {
     pub fn GetProcAddress(module: HMODULE, name: *const u8) -> *const c_void;
     pub fn CreateMutexW(attrs: *const c_void, owner: BOOL, name: *const u16) -> HANDLE;
     pub fn GetLastError() -> u32;
+    pub fn GetModuleHandleW(name: *const u16) -> HMODULE;
 }
 
 // --- Nieudokumentowane API do efektów paska zadań (to samo, czego używa TranslucentTB) ---

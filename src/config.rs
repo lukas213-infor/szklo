@@ -40,6 +40,10 @@ pub struct Konfig {
     pub pasek_tryb: TrybPaska,
     /// (R, G, B, A)
     pub pasek_kolor: (u8, u8, u8, u8),
+    /// Promień zaokrąglenia paska w pikselach (przy skali 100%), 0 = prosty pasek.
+    pub pasek_zaokraglenie: u32,
+    /// Odstęp paska od krawędzi ekranu (pływający pasek), 0 = przyklejony.
+    pub pasek_margines: u32,
     pub odswiezanie_ms: u32,
     pub okna_rogi: Rogi,
     pub ramka_aktywna: Kolor,
@@ -53,7 +57,9 @@ impl Default for Konfig {
     fn default() -> Self {
         Konfig {
             pasek_tryb: TrybPaska::Akryl,
-            pasek_kolor: (0x10, 0x10, 0x10, 0x40),
+            pasek_kolor: (0xFF, 0xFF, 0xFF, 0x26),
+            pasek_zaokraglenie: 16,
+            pasek_margines: 4,
             odswiezanie_ms: 100,
             okna_rogi: Rogi::Zaokraglone,
             ramka_aktywna: Kolor::Rgb(0x4C, 0xC2, 0xFF),
@@ -68,17 +74,22 @@ impl Default for Konfig {
 /// Treść pliku tworzonego przy pierwszym uruchomieniu.
 pub const DOMYSLNY_PLIK: &str = "\
 # Ustawienia moda Szkło (Windows 11)
+# Najwygodniej zmieniać je z menu ikony obok zegara – menu samo zapisuje ten plik.
 # Linie zaczynające się od # to komentarze.
-# Po zmianie zapisz plik i wciśnij Ctrl+Alt+Shift+R, żeby przeładować.
+# Po ręcznej zmianie zapisz plik i wciśnij Ctrl+Alt+Shift+R, żeby przeładować.
 # Ctrl+Alt+Shift+Q wyłącza moda i przywraca domyślny wygląd.
 
 # ---------- PASEK ZADAŃ ----------
-# nie_zmieniaj | kolor | przezroczysty | rozmycie | akryl
+# akryl = liquid glass | rozmycie | przezroczysty | kolor | nie_zmieniaj
 pasek.tryb = akryl
 
-# Kolor jako #RRGGBBAA (AA = krycie: 00 niewidoczny, FF pełny).
-# Dla trybu \"przezroczysty\" daj #00000000, żeby pasek był całkiem przezroczysty.
-pasek.kolor = #10101040
+# Kolor szkła jako #RRGGBBAA (AA = krycie: 00 niewidoczny, FF pełny).
+# Przykłady: białe szkło #FFFFFF26, ciemne szkło #10101060, niebieskie #0078D440
+pasek.kolor = #FFFFFF26
+
+# Zaokrąglone rogi paska (piksele, 0 = proste) i odstęp od krawędzi (0 = przyklejony).
+pasek.zaokraglenie = 16
+pasek.margines = 4
 
 # Co ile milisekund odnawiać efekt (Explorer czasem go resetuje).
 odswiezanie_ms = 100
@@ -140,6 +151,8 @@ pub fn parsuj(tekst: &str) -> (Konfig, Vec<String>) {
         let wynik: Result<(), String> = match klucz.as_str() {
             "pasek.tryb" => tryb_paska(&wartosc).map(|v| k.pasek_tryb = v),
             "pasek.kolor" => kolor_rgba(&wartosc).map(|v| k.pasek_kolor = v),
+            "pasek.zaokraglenie" => liczba(&wartosc, 64).map(|v| k.pasek_zaokraglenie = v),
+            "pasek.margines" => liczba(&wartosc, 32).map(|v| k.pasek_margines = v),
             "odswiezanie_ms" => wartosc
                 .parse::<u32>()
                 .map_err(|_| "to nie jest liczba".to_string())
@@ -157,6 +170,46 @@ pub fn parsuj(tekst: &str) -> (Konfig, Vec<String>) {
         }
     }
     (k, bledy)
+}
+
+fn liczba(w: &str, max: u32) -> Result<u32, String> {
+    w.parse::<u32>()
+        .map(|v| v.min(max))
+        .map_err(|_| format!("\"{w}\" to nie jest liczba"))
+}
+
+/// Zmienia (albo dopisuje) podane ustawienia w pliku, zachowując resztę i komentarze.
+pub fn zapisz(zmiany: &[(&str, String)]) -> std::io::Result<()> {
+    let sciezka = sciezka_pliku();
+    let tekst = std::fs::read_to_string(&sciezka).unwrap_or_else(|_| DOMYSLNY_PLIK.to_string());
+    std::fs::write(&sciezka, podmien(&tekst, zmiany))
+}
+
+pub fn podmien(tekst: &str, zmiany: &[(&str, String)]) -> String {
+    let mut linie: Vec<String> = tekst.lines().map(String::from).collect();
+    for (klucz, wartosc) in zmiany {
+        let nowa = format!("{klucz} = {wartosc}");
+        let pasuje = |l: &String| {
+            l.split_once('=')
+                .is_some_and(|(k, _)| !l.trim_start().starts_with('#') && k.trim().eq_ignore_ascii_case(klucz))
+        };
+        match linie.iter_mut().find(|l| pasuje(l)) {
+            Some(l) => *l = nowa,
+            None => linie.push(nowa),
+        }
+    }
+    let mut wynik = linie.join("\n");
+    wynik.push('\n');
+    wynik
+}
+
+/// "#RRGGBB" / "#RRGGBBAA" w zapisie do pliku.
+pub fn hex_rgb(r: u8, g: u8, b: u8) -> String {
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+pub fn hex_rgba((r, g, b, a): (u8, u8, u8, u8)) -> String {
+    format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
 }
 
 fn tryb_paska(w: &str) -> Result<TrybPaska, String> {
@@ -230,7 +283,8 @@ mod testy {
         let (k, bledy) = parsuj(DOMYSLNY_PLIK);
         assert!(bledy.is_empty(), "{bledy:?}");
         assert_eq!(k.pasek_tryb, TrybPaska::Akryl);
-        assert_eq!(k.pasek_kolor, (0x10, 0x10, 0x10, 0x40));
+        assert_eq!(k.pasek_kolor, (0xFF, 0xFF, 0xFF, 0x26));
+        assert_eq!((k.pasek_zaokraglenie, k.pasek_margines), (16, 4));
         assert_eq!(k.ramka_aktywna, Kolor::Rgb(0x4C, 0xC2, 0xFF));
         assert_eq!(k.ramka_nieaktywna, Kolor::Brak);
     }
@@ -248,6 +302,19 @@ mod testy {
         assert!(bledy.is_empty(), "{bledy:?}");
         assert_eq!(k.okna_rogi, Rogi::Proste);
         assert_eq!(k.pasek_kolor, (0, 0, 0, 0));
+    }
+
+    #[test]
+    fn zapis_podmienia_i_dopisuje() {
+        let wyjscie = podmien(
+            DOMYSLNY_PLIK,
+            &[("pasek.kolor", hex_rgba((0, 0x78, 0xD4, 0x40))), ("nowy.klucz", "1".into())],
+        );
+        let (k, _) = parsuj(&wyjscie);
+        assert_eq!(k.pasek_kolor, (0, 0x78, 0xD4, 0x40));
+        assert_eq!(wyjscie.matches("pasek.kolor =").count(), 1);
+        assert!(wyjscie.contains("# Kolor szkła")); // komentarze zostały
+        assert!(wyjscie.ends_with("nowy.klucz = 1\n"));
     }
 
     #[test]

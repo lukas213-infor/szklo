@@ -31,8 +31,19 @@ Gotowy program pojawi się w `target\release\szklo.exe`.
 
 ## 3. Uruchamianie
 
-Kliknij dwukrotnie `szklo.exe`. Okno się nie pojawi, bo program działa w tle.
-Przy pierwszym uruchomieniu obok `.exe` powstaje plik **`szklo.conf`** z ustawieniami.
+Kliknij dwukrotnie `szklo.exe`. Pojawi się powiadomienie „Szkło działa”, a obok zegara
+ikona moda (czasem schowana pod strzałką **^**). Kliknij ją, żeby otworzyć menu:
+
+- **Styl paska**: Liquid glass (szkło), Rozmycie, Całkiem przezroczysty, Pełny kolor, Systemowy
+- **Kolor szkła**: 10 gotowych kolorów albo **Własny kolor…** z pełną paletą.
+  Kolor zabarwia też ramkę aktywnego okna.
+- **Zabarwienie szkła**: od prawie bezbarwnego do mocno zabarwionego
+- **Kształt paska**: prosty, lekko zaokrąglony, pływający albo „pigułka”
+- **Wyłącz moda**
+
+Zmiany z menu działają od razu i same zapisują się w pliku **`szklo.conf`** obok `.exe`.
+Domyślnie jest białe szkło (liquid glass), pływający pasek z zaokrąglonymi rogami
+i zaokrąglone okna.
 
 | Skrót | Działanie |
 |---|---|
@@ -42,8 +53,10 @@ Przy pierwszym uruchomieniu obok `.exe` powstaje plik **`szklo.conf`** z ustawie
 ## 4. Ustawienia (`szklo.conf`)
 
 ```ini
-pasek.tryb = akryl            # nie_zmieniaj | kolor | przezroczysty | rozmycie | akryl
-pasek.kolor = #10101040       # #RRGGBBAA, AA = krycie
+pasek.tryb = akryl            # akryl (liquid glass) | rozmycie | przezroczysty | kolor | nie_zmieniaj
+pasek.kolor = #FFFFFF26       # #RRGGBBAA, AA = krycie zabarwienia
+pasek.zaokraglenie = 16       # promień rogów paska w px, 0 = proste
+pasek.margines = 4            # odstęp od krawędzi ekranu w px, 0 = przyklejony
 odswiezanie_ms = 100
 
 okna.rogi = zaokraglone       # nie_zmieniaj | domyslne | proste | zaokraglone | male
@@ -73,6 +86,8 @@ Wciśnij **Win + R**, wpisz `shell:startup` i wrzuć do otwartego folderu **skr�
   co `odswiezanie_ms`. Krótkie mignięcie jest normalne.
 - Na nowszych buildach Windows 11 nad efektem może zostać cienka linia na górze paska albo
   część systemowego tła. Usunięcie jej wymaga wstrzyknięcia kodu do Explorera (patrz niżej).
+- Rogi paska są przycinane regionem okna, więc przy dużym powiększeniu widać lekkie „schodki”
+  na łukach (to samo ma RoundedTB). Wygładzenie wymagałoby wstrzyknięcia kodu do Explorera.
 - Jeśli po wyłączeniu pasek wygląda dziwnie, zrestartuj Eksplorator Windows w Menedżerze zadań.
 
 ## Struktura kodu
