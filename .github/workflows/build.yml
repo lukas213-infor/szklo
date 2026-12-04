@@ -1,0 +1,17 @@
+name: Buduj Szklo
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testy
+        run: cargo test
+      - name: Budowanie
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: szklo
+          path: target/release/szklo.exe
