@@ -1,16 +1,20 @@
 name: Buduj Szklo
+
 on:
   push:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - name: Testy
-        run: cargo test
-      - name: Budowanie
-        run: cargo build --release
+        run: cargo test -p szklo
+      - name: Biblioteka do Explorera (szklo_tap.dll)
+        run: cargo build --release -p szklo_tap
+      - name: Program (szklo.exe z wbudowaną biblioteką)
+        run: cargo build --release -p szklo
       - uses: actions/upload-artifact@v4
         with:
           name: szklo
