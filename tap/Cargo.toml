@@ -1,0 +1,22 @@
+[package]
+name = "szklo_tap"
+version = "0.2.0"
+edition = "2021"
+description = "Biblioteka ładowana do explorer.exe przez XAML Diagnostics – ukrywa nieprzezroczyste tło paska Windows 11"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+windows-core = "0.61"
+
+[dependencies.windows]
+version = "0.61"
+features = [
+    "Foundation",
+    "UI_Xaml",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_UI_Xaml_Diagnostics",
+]

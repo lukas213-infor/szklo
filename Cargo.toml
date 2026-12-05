@@ -1,13 +1,20 @@
 [package]
 name = "szklo"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Mod wyglądu Windows 11: przezroczysty pasek zadań, ramki, rogi i paski tytułu okien"
+description = "Mod wyglądu Windows 11: pasek zadań liquid glass, zaokrąglone rogi, kolory ramek okien"
+build = "build.rs"
 
-# Brak zależności – wszystkie funkcje Win32 są zadeklarowane ręcznie w src/ffi.rs
+# Program główny nie ma zależności – funkcje Win32 są zadeklarowane ręcznie w src/ffi.rs.
+# Biblioteka tap/ (wstrzykiwana do Explorera) używa crate'a `windows`.
+
+[workspace]
+members = [".", "tap"]
+default-members = ["."]
 
 [profile.release]
 opt-level = "s"
 lto = true
 strip = true
 codegen-units = 1
+panic = "abort"

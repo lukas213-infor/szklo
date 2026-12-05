@@ -14,6 +14,7 @@ mod config;
 mod ffi;
 mod okna;
 mod pasek;
+mod tlo;
 
 use config::{Konfig, TrybPaska};
 use ffi::*;
@@ -83,6 +84,44 @@ struct Stan {
     aktywne: HWND,
     timer: usize,
     odswiezanie: u32,
+    /// Pid Explorera, w którym ukryliśmy systemowe tło paska (0 = nie ukryte).
+    tlo_pid: u32,
+}
+
+/// Ukrywa albo przywraca systemowe tło paska Windows 11, gdy trzeba.
+/// Wstrzyknięcie trwa chwilę, więc robimy je w osobnym wątku.
+fn synchronizuj_tlo(stan: &mut Stan) {
+    if !tlo::dostepne() {
+        return;
+    }
+    let chce_ukryc = stan.cfg.pasek_tryb != TrybPaska::NieZmieniaj;
+    let pid = tlo::pid_explorera();
+    if pid == 0 {
+        return;
+    }
+    let akcja = if chce_ukryc && stan.tlo_pid != pid {
+        stan.tlo_pid = pid;
+        Some(true)
+    } else if !chce_ukryc && stan.tlo_pid == pid {
+        stan.tlo_pid = 0;
+        Some(false)
+    } else {
+        None
+    };
+    if let Some(ukryj) = akcja {
+        std::thread::spawn(move || {
+            if let Err(e) = tlo::ustaw(pid, ukryj) {
+                komunikat(
+                    &format!(
+                        "Nie udało się {} systemowego tła paska:\n{e}\n\n\
+                         Kształt i kolor działają, ale szkło może być przykryte szarym tłem.",
+                        if ukryj { "ukryć" } else { "przywrócić" }
+                    ),
+                    MB_ICONWARNING,
+                );
+            }
+        });
+    }
 }
 
 thread_local! {
@@ -358,7 +397,10 @@ unsafe extern "system" fn proc_okna(okno: HWND, msg: u32, w: WPARAM, l: LPARAM) 
     if taskbar_created != 0 && msg == taskbar_created {
         // Explorer się zrestartował: dodaj ikonę ponownie i nałóż efekt na nowy pasek.
         dodaj_ikone(okno, false);
-        ze_stanem(|s| s.pasek.zastosuj(&s.cfg));
+        ze_stanem(|s| {
+            s.pasek.zastosuj(&s.cfg);
+            synchronizuj_tlo(s);
+        });
         return 0;
     }
     DefWindowProcW(okno, msg, w, l)
@@ -412,6 +454,7 @@ fn przeladuj() {
     ze_stanem(|stan| {
         stan.pasek.przywroc();
         stan.cfg = nowy;
+        synchronizuj_tlo(stan);
         stan.pasek.zastosuj(&stan.cfg);
         okna::zastosuj_do_wszystkich(&stan.cfg);
         if stan.cfg.odswiezanie_ms != stan.odswiezanie {
@@ -512,6 +555,7 @@ fn main() {
                 aktywne: GetForegroundWindow(),
                 timer,
                 odswiezanie,
+                tlo_pid: 0,
             })
         });
 
@@ -533,6 +577,7 @@ fn main() {
             SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, null_mut(), na_zdarzenie, 0, 0, flagi);
 
         ze_stanem(|stan| {
+            synchronizuj_tlo(stan);
             stan.pasek.zastosuj(&stan.cfg);
             okna::zastosuj_do_wszystkich(&stan.cfg);
         });
@@ -552,6 +597,7 @@ fn main() {
                         stan.pasek.zastosuj(&stan.cfg);
                         let co_ile = (PELNE_ODSWIEZENIE_MS / stan.odswiezanie).max(1);
                         if tykniecia % co_ile == 0 {
+                            synchronizuj_tlo(stan); // np. po restarcie Explorera
                             okna::zastosuj_do_wszystkich(&stan.cfg);
                         }
                     });
@@ -571,6 +617,10 @@ fn main() {
         UnregisterHotKey(null_mut(), SKROT_PRZELADUJ);
         ze_stanem(|stan| {
             KillTimer(null_mut(), stan.timer);
+            // Przywrócenie tła synchronicznie – proces zaraz się kończy.
+            if stan.tlo_pid != 0 && stan.tlo_pid == tlo::pid_explorera() {
+                let _ = tlo::ustaw(stan.tlo_pid, false);
+            }
             stan.pasek.przywroc();
         });
         okna::przywroc_wszystkie();

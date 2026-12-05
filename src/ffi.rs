@@ -278,6 +278,12 @@ extern "system" {
     pub fn CreateMutexW(attrs: *const c_void, owner: BOOL, name: *const u16) -> HANDLE;
     pub fn GetLastError() -> u32;
     pub fn GetModuleHandleW(name: *const u16) -> HMODULE;
+    pub fn GetCurrentProcessId() -> u32;
+}
+
+#[cfg_attr(windows, link(name = "user32"))]
+extern "system" {
+    pub fn GetWindowThreadProcessId(hwnd: HWND, pid: *mut u32) -> u32;
 }
 
 // --- Nieudokumentowane API do efektów paska zadań (to samo, czego używa TranslucentTB) ---
